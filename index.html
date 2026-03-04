@@ -1,0 +1,1445 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة السوبر ماركت المتكامل</title>
+  <!-- Bootstrap 5.3 RTL -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      background: #f8f9fa;
+      font-family: 'Tajawal', sans-serif;
+    }
+    .login-container {
+      max-width: 400px;
+      margin: 80px auto;
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.1);
+    }
+    .main-content {
+      display: none;
+    }
+    .navbar-brand {
+      font-weight: bold;
+    }
+    .card {
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    .table th {
+      background-color: #f2f2f2;
+    }
+    .btn-sm {
+      margin: 2px;
+    }
+    .badge-low {
+      background-color: #dc3545;
+      color: white;
+      padding: 3px 8px;
+      border-radius: 10px;
+    }
+    footer {
+      text-align: center;
+      padding: 15px;
+      background: #343a40;
+      color: white;
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+    }
+    .tab-pane {
+      padding: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+<!-- نافذة تسجيل الدخول -->
+<div id="loginPage" class="login-container">
+  <h3 class="text-center mb-4"><i class="fas fa-store"></i> نظام إدارة السوبر ماركت</h3>
+  <div class="mb-3">
+    <label>اسم المستخدم</label>
+    <input type="text" id="loginUsername" class="form-control" value="admin">
+  </div>
+  <div class="mb-3">
+    <label>كلمة المرور</label>
+    <input type="password" id="loginPassword" class="form-control" value="admin">
+  </div>
+  <button class="btn btn-primary w-100" onclick="login()">دخول</button>
+  <div class="mt-3 text-muted small">admin/admin أو cashier/cashier</div>
+</div>
+
+<!-- المحتوى الرئيسي بعد تسجيل الدخول -->
+<div class="main-content" id="mainContent">
+  <!-- شريط التنقل -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#"><i class="fas fa-store-alt"></i> السوبر ماركت</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto" id="menuItems">
+          <!-- ستملأ بناءً على الصلاحية -->
+        </ul>
+        <ul class="navbar-nav">
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+              <i class="fas fa-user"></i> <span id="currentUser"></span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="#" onclick="logout()">تسجيل خروج</a></li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- محتوى الصفحات (تبويبات) -->
+  <div class="container-fluid mt-3">
+    <div class="tab-content" id="mainTabsContent">
+      <!-- سيتم تعبئة التبويبات ديناميكياً بواسطة JS -->
+    </div>
+  </div>
+</div>
+
+<!-- تذييل ثابت باسم المصمم -->
+<footer>
+  تصميم عصمت الحميدي © 2026
+</footer>
+
+<!-- سكريبت النظام -->
+<script>
+  // ==================== قاعدة البيانات ====================
+  let db = {
+    users: JSON.parse(localStorage.getItem('users')) || [
+      { id: 1, username: 'admin', password: 'admin', role: 'admin' },
+      { id: 2, username: 'cashier', password: 'cashier', role: 'cashier' }
+    ],
+    categories: JSON.parse(localStorage.getItem('categories')) || [],
+    items: JSON.parse(localStorage.getItem('items')) || [],
+    suppliers: JSON.parse(localStorage.getItem('suppliers')) || [],
+    customers: JSON.parse(localStorage.getItem('customers')) || [],
+    purchases: JSON.parse(localStorage.getItem('purchases')) || [],   // كل عملية شراء تحتوي على أصناف متعددة
+    sales: JSON.parse(localStorage.getItem('sales')) || [],           // كل فاتورة مبيعات تحتوي على أصناف متعددة
+    transactions: JSON.parse(localStorage.getItem('transactions')) || [] // للخزينة
+  };
+
+  // المستخدم الحالي
+  let currentUser = null;
+
+  // حفظ قاعدة البيانات
+  function saveDB() {
+    localStorage.setItem('users', JSON.stringify(db.users));
+    localStorage.setItem('categories', JSON.stringify(db.categories));
+    localStorage.setItem('items', JSON.stringify(db.items));
+    localStorage.setItem('suppliers', JSON.stringify(db.suppliers));
+    localStorage.setItem('customers', JSON.stringify(db.customers));
+    localStorage.setItem('purchases', JSON.stringify(db.purchases));
+    localStorage.setItem('sales', JSON.stringify(db.sales));
+    localStorage.setItem('transactions', JSON.stringify(db.transactions));
+  }
+
+  // ==================== تسجيل الدخول / خروج ====================
+  function login() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value.trim();
+    const user = db.users.find(u => u.username === username && u.password === password);
+    if (user) {
+      currentUser = user;
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('mainContent').style.display = 'block';
+      document.getElementById('currentUser').innerText = user.username + ' (' + (user.role === 'admin' ? 'مدير' : 'كاشير') + ')';
+      buildMenu();
+      showTab('dashboard'); // الصفحة الرئيسية (نظرة عامة)
+    } else {
+      alert('اسم مستخدم أو كلمة مرور غير صحيحة');
+    }
+  }
+
+  function logout() {
+    currentUser = null;
+    document.getElementById('loginPage').style.display = 'block';
+    document.getElementById('mainContent').style.display = 'none';
+    // إعادة تعيين حقول الدخول
+    document.getElementById('loginUsername').value = 'admin';
+    document.getElementById('loginPassword').value = 'admin';
+  }
+
+  // بناء قائمة التنقل حسب الصلاحية
+  function buildMenu() {
+    const menu = document.getElementById('menuItems');
+    const tabsContent = document.getElementById('mainTabsContent');
+    let menuHtml = '';
+    let tabsHtml = '';
+
+    // tabs عامة
+    const tabs = [
+      { id: 'dashboard', title: 'لوحة التحكم', icon: 'chart-pie', roles: ['admin', 'cashier'] },
+      { id: 'categories', title: 'الفئات', icon: 'tags', roles: ['admin'] },
+      { id: 'items', title: 'الأصناف', icon: 'box', roles: ['admin'] },
+      { id: 'suppliers', title: 'الموردين', icon: 'truck', roles: ['admin'] },
+      { id: 'customers', title: 'العملاء', icon: 'users', roles: ['admin'] },
+      { id: 'purchases', title: 'المشتريات', icon: 'cart-plus', roles: ['admin'] },
+      { id: 'sales', title: 'المبيعات', icon: 'cash-register', roles: ['admin', 'cashier'] },
+      { id: 'reports', title: 'التقارير', icon: 'file-alt', roles: ['admin'] },
+      { id: 'backup', title: 'النسخ الاحتياطي', icon: 'database', roles: ['admin'] }
+    ];
+
+    tabs.forEach(tab => {
+      if (tab.roles.includes(currentUser.role)) {
+        menuHtml += `<li class="nav-item"><a class="nav-link" href="#" onclick="showTab('${tab.id}')"><i class="fas fa-${tab.icon}"></i> ${tab.title}</a></li>`;
+        tabsHtml += `<div class="tab-pane fade" id="tab-${tab.id}">${generateTabContent(tab.id)}</div>`;
+      }
+    });
+
+    menu.innerHTML = menuHtml;
+    tabsContent.innerHTML = tabsHtml;
+  }
+
+  // إنشاء محتوى كل تبويب (هيكل HTML مبدئي)
+  function generateTabContent(tabId) {
+    switch (tabId) {
+      case 'dashboard': return dashboardHTML();
+      case 'categories': return categoriesHTML();
+      case 'items': return itemsHTML();
+      case 'suppliers': return suppliersHTML();
+      case 'customers': return customersHTML();
+      case 'purchases': return purchasesHTML();
+      case 'sales': return salesHTML();
+      case 'reports': return reportsHTML();
+      case 'backup': return backupHTML();
+      default: return '<p>محتوى غير معروف</p>';
+    }
+  }
+
+  // إظهار تبويب معين
+  function showTab(tabId) {
+    // إخفاء كل التبويبات
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('show', 'active'));
+    // إظهار المطلوب
+    const tab = document.getElementById('tab-' + tabId);
+    if (tab) {
+      tab.classList.add('show', 'active');
+      // استدعاء دالة تحديث المحتوى الخاصة بالتبويب
+      if (tabId === 'dashboard') updateDashboard();
+      else if (tabId === 'categories') renderCategories();
+      else if (tabId === 'items') renderItems();
+      else if (tabId === 'suppliers') renderSuppliers();
+      else if (tabId === 'customers') renderCustomers();
+      else if (tabId === 'purchases') renderPurchases();
+      else if (tabId === 'sales') renderSales();
+      else if (tabId === 'reports') renderReports();
+      else if (tabId === 'backup') renderBackup();
+    }
+  }
+
+  // ==================== الصفحات (HTML ثابت مع أماكن للجداول) ====================
+  function dashboardHTML() {
+    return `
+      <div class="row">
+        <div class="col-md-3 mb-3">
+          <div class="card text-white bg-primary">
+            <div class="card-body">
+              <h5 class="card-title">إجمالي المبيعات (اليوم)</h5>
+              <p class="card-text display-6" id="todaySales">0</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3 mb-3">
+          <div class="card text-white bg-success">
+            <div class="card-body">
+              <h5 class="card-title">عدد الأصناف</h5>
+              <p class="card-text display-6" id="totalItems">0</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3 mb-3">
+          <div class="card text-white bg-warning">
+            <div class="card-body">
+              <h5 class="card-title">مخزون منخفض</h5>
+              <p class="card-text display-6" id="lowStockCount">0</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3 mb-3">
+          <div class="card text-white bg-info">
+            <div class="card-body">
+              <h5 class="card-title">أرباح اليوم</h5>
+              <p class="card-text display-6" id="todayProfit">0</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">أحدث المبيعات</div>
+            <div class="card-body" id="recentSales"></div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">الأصناف الأكثر مبيعاً</div>
+            <div class="card-body" id="topItems"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function categoriesHTML() {
+    return `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <span>إدارة الفئات</span>
+          <button class="btn btn-primary btn-sm" onclick="showCategoryModal()"><i class="fas fa-plus"></i> إضافة فئة</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-bordered">
+            <thead><tr><th>الاسم</th><th>العمليات</th></tr></thead>
+            <tbody id="categoriesTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Modal إضافة/تعديل فئة -->
+      <div class="modal fade" id="categoryModal" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="categoryModalTitle">إضافة فئة</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="categoryId">
+              <div class="mb-3">
+                <label>اسم الفئة</label>
+                <input type="text" id="categoryName" class="form-control">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+              <button type="button" class="btn btn-primary" onclick="saveCategory()">حفظ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function itemsHTML() {
+    return `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <span>إدارة الأصناف</span>
+          <button class="btn btn-primary btn-sm" onclick="showItemModal()"><i class="fas fa-plus"></i> إضافة صنف</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-bordered">
+            <thead><tr><th>كود</th><th>الاسم</th><th>الفئة</th><th>سعر البيع</th><th>التكلفة</th><th>الكمية</th><th>الحد الأدنى</th><th>الباركود</th><th>العمليات</th></tr></thead>
+            <tbody id="itemsTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Modal إضافة/تعديل صنف -->
+      <div class="modal fade" id="itemModal" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="itemModalTitle">إضافة صنف</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="itemId">
+              <div class="mb-3">
+                <label>اسم الصنف</label>
+                <input type="text" id="itemName" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>الفئة</label>
+                <select id="itemCategory" class="form-control"></select>
+              </div>
+              <div class="mb-3">
+                <label>سعر البيع</label>
+                <input type="number" id="itemPrice" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>التكلفة</label>
+                <input type="number" id="itemCost" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>الكمية الافتتاحية</label>
+                <input type="number" id="itemQty" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>الحد الأدنى للكمية</label>
+                <input type="number" id="itemMinQty" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>الباركود</label>
+                <input type="text" id="itemBarcode" class="form-control">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+              <button type="button" class="btn btn-primary" onclick="saveItem()">حفظ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function suppliersHTML() {
+    return `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <span>الموردين</span>
+          <button class="btn btn-primary btn-sm" onclick="showSupplierModal()"><i class="fas fa-plus"></i> إضافة مورد</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-bordered">
+            <thead><tr><th>الاسم</th><th>الهاتف</th><th>العمليات</th></tr></thead>
+            <tbody id="suppliersTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Modal مورد -->
+      <div class="modal fade" id="supplierModal" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">إضافة مورد</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="supplierId">
+              <div class="mb-3">
+                <label>الاسم</label>
+                <input type="text" id="supplierName" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>الهاتف</label>
+                <input type="text" id="supplierPhone" class="form-control">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+              <button type="button" class="btn btn-primary" onclick="saveSupplier()">حفظ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function customersHTML() {
+    return `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <span>العملاء</span>
+          <button class="btn btn-primary btn-sm" onclick="showCustomerModal()"><i class="fas fa-plus"></i> إضافة عميل</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-bordered">
+            <thead><tr><th>الاسم</th><th>الهاتف</th><th>العمليات</th></tr></thead>
+            <tbody id="customersTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Modal عميل -->
+      <div class="modal fade" id="customerModal" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">إضافة عميل</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="customerId">
+              <div class="mb-3">
+                <label>الاسم</label>
+                <input type="text" id="customerName" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label>الهاتف</label>
+                <input type="text" id="customerPhone" class="form-control">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+              <button type="button" class="btn btn-primary" onclick="saveCustomer()">حفظ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function purchasesHTML() {
+    return `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <span>المشتريات</span>
+          <button class="btn btn-primary btn-sm" onclick="showPurchaseModal()"><i class="fas fa-plus"></i> إضافة فاتورة مشتريات</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-bordered">
+            <thead><tr><th>رقم</th><th>التاريخ</th><th>المورد</th><th>الإجمالي</th><th>العمليات</th></tr></thead>
+            <tbody id="purchasesTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Modal مشتريات -->
+      <div class="modal fade" id="purchaseModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">فاتورة مشتريات</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="purchaseId">
+              <div class="row">
+                <div class="col-md-6">
+                  <label>المورد</label>
+                  <select id="purchaseSupplier" class="form-control"></select>
+                </div>
+                <div class="col-md-6">
+                  <label>التاريخ</label>
+                  <input type="date" id="purchaseDate" class="form-control">
+                </div>
+              </div>
+              <hr>
+              <h6>الأصناف</h6>
+              <div id="purchaseItemsContainer">
+                <div class="row purchase-item-row mb-2">
+                  <div class="col-5">
+                    <select class="form-control purchase-item-select" onchange="updatePurchaseItemTotal(this)"></select>
+                  </div>
+                  <div class="col-2">
+                    <input type="number" class="form-control purchase-qty" placeholder="الكمية" onchange="updatePurchaseItemTotal(this)">
+                  </div>
+                  <div class="col-2">
+                    <input type="number" class="form-control purchase-cost" placeholder="التكلفة" onchange="updatePurchaseItemTotal(this)">
+                  </div>
+                  <div class="col-2">
+                    <span class="purchase-item-total">0</span>
+                  </div>
+                  <div class="col-1">
+                    <button class="btn btn-danger btn-sm" onclick="removePurchaseRow(this)"><i class="fas fa-trash"></i></button>
+                  </div>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="addPurchaseRow()"><i class="fas fa-plus"></i> إضافة صنف</button>
+              <hr>
+              <div class="row">
+                <div class="col-8"><strong>الإجمالي الكلي:</strong></div>
+                <div class="col-4"><span id="purchaseTotal">0</span></div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+              <button type="button" class="btn btn-primary" onclick="savePurchase()">حفظ الفاتورة</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function salesHTML() {
+    return `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <span>المبيعات</span>
+          <button class="btn btn-primary btn-sm" onclick="showSaleModal()"><i class="fas fa-plus"></i> فاتورة جديدة</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-bordered">
+            <thead><tr><th>رقم</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>العمليات</th></tr></thead>
+            <tbody id="salesTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Modal مبيعات -->
+      <div class="modal fade" id="saleModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">فاتورة مبيعات</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="saleId">
+              <div class="row">
+                <div class="col-md-6">
+                  <label>العميل</label>
+                  <select id="saleCustomer" class="form-control"></select>
+                </div>
+                <div class="col-md-6">
+                  <label>التاريخ</label>
+                  <input type="date" id="saleDate" class="form-control">
+                </div>
+              </div>
+              <hr>
+              <h6>الأصناف</h6>
+              <div id="saleItemsContainer">
+                <div class="row sale-item-row mb-2">
+                  <div class="col-4">
+                    <select class="form-control sale-item-select" onchange="updateSaleItemTotal(this)"></select>
+                  </div>
+                  <div class="col-2">
+                    <input type="number" class="form-control sale-qty" placeholder="الكمية" onchange="updateSaleItemTotal(this)">
+                  </div>
+                  <div class="col-2">
+                    <span class="sale-price">0</span>
+                  </div>
+                  <div class="col-2">
+                    <span class="sale-item-total">0</span>
+                  </div>
+                  <div class="col-2">
+                    <button class="btn btn-danger btn-sm" onclick="removeSaleRow(this)"><i class="fas fa-trash"></i></button>
+                  </div>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="addSaleRow()"><i class="fas fa-plus"></i> إضافة صنف</button>
+              <hr>
+              <div class="row">
+                <div class="col-6">
+                  <label>الخصم</label>
+                  <input type="number" id="saleDiscount" class="form-control" value="0" onchange="calcSaleTotal()">
+                </div>
+                <div class="col-6">
+                  <label>الضريبة %</label>
+                  <input type="number" id="saleTax" class="form-control" value="0" onchange="calcSaleTotal()">
+                </div>
+              </div>
+              <div class="row mt-2">
+                <div class="col-8"><strong>الإجمالي قبل الخصم:</strong></div>
+                <div class="col-4"><span id="saleSubtotal">0</span></div>
+              </div>
+              <div class="row">
+                <div class="col-8"><strong>الإجمالي بعد الخصم والضريبة:</strong></div>
+                <div class="col-4"><span id="saleGrandTotal">0</span></div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+              <button type="button" class="btn btn-primary" onclick="saveSale()">حفظ الفاتورة</button>
+              <button type="button" class="btn btn-info" onclick="printInvoice()">طباعة</button>
+              <button type="button" class="btn btn-success" onclick="downloadPDF()">PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function reportsHTML() {
+    return `
+      <div class="row">
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">تقرير المبيعات اليومية</div>
+            <div class="card-body">
+              <table class="table table-sm" id="dailySalesReport"></table>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">تقرير الأرباح (اليوم)</div>
+            <div class="card-body" id="profitReport"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-3">
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">المخزون المنخفض</div>
+            <div class="card-body" id="lowStockReport"></div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">أكثر 5 أصناف مبيعاً</div>
+            <div class="card-body" id="topSellingReport"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function backupHTML() {
+    return `
+      <div class="card">
+        <div class="card-header">النسخ الاحتياطي واستعادة البيانات</div>
+        <div class="card-body">
+          <button class="btn btn-primary" onclick="exportData()"><i class="fas fa-download"></i> تصدير البيانات (JSON)</button>
+          <hr>
+          <label>استيراد بيانات من ملف JSON</label>
+          <input type="file" id="importFile" accept=".json" class="form-control">
+          <button class="btn btn-success mt-2" onclick="importData()"><i class="fas fa-upload"></i> استيراد</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== التوابع الخاصة بالصفحات ====================
+  function updateDashboard() {
+    // حساب إجمالي مبيعات اليوم
+    const today = new Date().toLocaleDateString('en-CA');
+    const todaySales = db.sales.filter(s => s.date.split('T')[0] === today).reduce((acc, s) => acc + s.grandTotal, 0);
+    document.getElementById('todaySales').innerText = todaySales.toFixed(2);
+
+    document.getElementById('totalItems').innerText = db.items.length;
+
+    const lowStock = db.items.filter(i => i.qty <= i.minQty).length;
+    document.getElementById('lowStockCount').innerHTML = `<span class="badge-low">${lowStock}</span>`;
+
+    // حساب أرباح اليوم (total - cost)
+    let todayProfit = 0;
+    db.sales.filter(s => s.date.split('T')[0] === today).forEach(s => {
+      s.items.forEach(it => {
+        const item = db.items.find(i => i.id === it.itemId);
+        if (item) todayProfit += (it.price - item.cost) * it.qty;
+      });
+    });
+    document.getElementById('todayProfit').innerText = todayProfit.toFixed(2);
+
+    // آخر 5 مبيعات
+    const recent = [...db.sales].reverse().slice(0,5);
+    let html = '<ul class="list-group">';
+    recent.forEach(s => html += `<li class="list-group-item">فاتورة #${s.id} - ${s.grandTotal} ريال</li>`);
+    html += '</ul>';
+    document.getElementById('recentSales').innerHTML = html;
+
+    // أفضل الأصناف مبيعاً
+    const itemSales = {};
+    db.sales.forEach(s => s.items.forEach(it => { itemSales[it.itemId] = (itemSales[it.itemId] || 0) + it.qty; }));
+    const top = Object.entries(itemSales).sort((a,b) => b[1]-a[1]).slice(0,5);
+    let topHtml = '<ol>';
+    top.forEach(([itemId, qty]) => {
+      const item = db.items.find(i => i.id == itemId);
+      if (item) topHtml += `<li>${item.name} (${qty})</li>`;
+    });
+    topHtml += '</ol>';
+    document.getElementById('topItems').innerHTML = topHtml;
+  }
+
+  // الفئات
+  function renderCategories() {
+    const tbody = document.getElementById('categoriesTable');
+    tbody.innerHTML = '';
+    db.categories.forEach(cat => {
+      tbody.innerHTML += `<tr>
+        <td>${cat.name}</td>
+        <td>
+          <button class="btn btn-warning btn-sm" onclick="editCategory(${cat.id})"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCategory(${cat.id})"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  let editingCategoryId = null;
+  function showCategoryModal(id) {
+    editingCategoryId = null;
+    document.getElementById('categoryId').value = '';
+    document.getElementById('categoryName').value = '';
+    document.getElementById('categoryModalTitle').innerText = 'إضافة فئة';
+    new bootstrap.Modal(document.getElementById('categoryModal')).show();
+  }
+  window.showCategoryModal = showCategoryModal;
+
+  function editCategory(id) {
+    const cat = db.categories.find(c => c.id === id);
+    if (!cat) return;
+    editingCategoryId = id;
+    document.getElementById('categoryId').value = id;
+    document.getElementById('categoryName').value = cat.name;
+    document.getElementById('categoryModalTitle').innerText = 'تعديل فئة';
+    new bootstrap.Modal(document.getElementById('categoryModal')).show();
+  }
+  window.editCategory = editCategory;
+
+  function saveCategory() {
+    const name = document.getElementById('categoryName').value.trim();
+    if (!name) return alert('الرجاء إدخال اسم الفئة');
+    if (editingCategoryId) {
+      const cat = db.categories.find(c => c.id === editingCategoryId);
+      if (cat) cat.name = name;
+    } else {
+      const newId = Date.now();
+      db.categories.push({ id: newId, name });
+    }
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('categoryModal')).hide();
+    renderCategories();
+  }
+  window.saveCategory = saveCategory;
+
+  function deleteCategory(id) {
+    if (db.items.some(i => i.categoryId === id)) {
+      return alert('لا يمكن حذف فئة تحتوي على أصناف');
+    }
+    db.categories = db.categories.filter(c => c.id !== id);
+    saveDB();
+    renderCategories();
+  }
+  window.deleteCategory = deleteCategory;
+
+  // الأصناف
+  function renderItems() {
+    const tbody = document.getElementById('itemsTable');
+    tbody.innerHTML = '';
+    db.items.forEach(item => {
+      const cat = db.categories.find(c => c.id === item.categoryId);
+      const catName = cat ? cat.name : 'بدون فئة';
+      const lowClass = item.qty <= item.minQty ? 'bg-warning' : '';
+      tbody.innerHTML += `<tr class="${lowClass}">
+        <td>${item.id}</td>
+        <td>${item.name}</td>
+        <td>${catName}</td>
+        <td>${item.price}</td>
+        <td>${item.cost}</td>
+        <td>${item.qty}</td>
+        <td>${item.minQty}</td>
+        <td>${item.barcode || ''}</td>
+        <td>
+          <button class="btn btn-warning btn-sm" onclick="editItem(${item.id})"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-danger btn-sm" onclick="deleteItem(${item.id})"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  function showItemModal() {
+    editingItemId = null;
+    document.getElementById('itemId').value = '';
+    document.getElementById('itemName').value = '';
+    document.getElementById('itemCategory').innerHTML = '';
+    db.categories.forEach(c => {
+      document.getElementById('itemCategory').innerHTML += `<option value="${c.id}">${c.name}</option>`;
+    });
+    document.getElementById('itemPrice').value = '';
+    document.getElementById('itemCost').value = '';
+    document.getElementById('itemQty').value = '';
+    document.getElementById('itemMinQty').value = '';
+    document.getElementById('itemBarcode').value = '';
+    new bootstrap.Modal(document.getElementById('itemModal')).show();
+  }
+  window.showItemModal = showItemModal;
+
+  let editingItemId = null;
+  function editItem(id) {
+    const item = db.items.find(i => i.id === id);
+    if (!item) return;
+    editingItemId = id;
+    document.getElementById('itemId').value = id;
+    document.getElementById('itemName').value = item.name;
+    document.getElementById('itemCategory').innerHTML = '';
+    db.categories.forEach(c => {
+      document.getElementById('itemCategory').innerHTML += `<option value="${c.id}" ${c.id === item.categoryId ? 'selected' : ''}>${c.name}</option>`;
+    });
+    document.getElementById('itemPrice').value = item.price;
+    document.getElementById('itemCost').value = item.cost;
+    document.getElementById('itemQty').value = item.qty;
+    document.getElementById('itemMinQty').value = item.minQty;
+    document.getElementById('itemBarcode').value = item.barcode || '';
+    new bootstrap.Modal(document.getElementById('itemModal')).show();
+  }
+  window.editItem = editItem;
+
+  function saveItem() {
+    const name = document.getElementById('itemName').value.trim();
+    const catId = parseInt(document.getElementById('itemCategory').value);
+    const price = parseFloat(document.getElementById('itemPrice').value);
+    const cost = parseFloat(document.getElementById('itemCost').value);
+    const qty = parseInt(document.getElementById('itemQty').value) || 0;
+    const minQty = parseInt(document.getElementById('itemMinQty').value) || 0;
+    const barcode = document.getElementById('itemBarcode').value.trim();
+
+    if (!name || !catId || isNaN(price) || isNaN(cost)) return alert('الرجاء تعبئة الحقول المطلوبة');
+
+    if (editingItemId) {
+      const item = db.items.find(i => i.id === editingItemId);
+      if (item) {
+        Object.assign(item, { name, categoryId: catId, price, cost, qty, minQty, barcode });
+      }
+    } else {
+      const newId = Date.now();
+      db.items.push({ id: newId, name, categoryId: catId, price, cost, qty, minQty, barcode });
+    }
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('itemModal')).hide();
+    renderItems();
+  }
+  window.saveItem = saveItem;
+
+  function deleteItem(id) {
+    // التحقق من عدم وجود مبيعات أو مشتريات
+    if (db.sales.some(s => s.items.some(it => it.itemId === id)) || db.purchases.some(p => p.items.some(it => it.itemId === id))) {
+      return alert('لا يمكن حذف صنف له حركات مبيعات أو مشتريات');
+    }
+    db.items = db.items.filter(i => i.id !== id);
+    saveDB();
+    renderItems();
+  }
+  window.deleteItem = deleteItem;
+
+  // الموردين
+  function renderSuppliers() {
+    const tbody = document.getElementById('suppliersTable');
+    tbody.innerHTML = '';
+    db.suppliers.forEach(sup => {
+      tbody.innerHTML += `<tr>
+        <td>${sup.name}</td>
+        <td>${sup.phone}</td>
+        <td>
+          <button class="btn btn-warning btn-sm" onclick="editSupplier(${sup.id})"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-danger btn-sm" onclick="deleteSupplier(${sup.id})"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  let editingSupplierId = null;
+  function showSupplierModal() {
+    editingSupplierId = null;
+    document.getElementById('supplierId').value = '';
+    document.getElementById('supplierName').value = '';
+    document.getElementById('supplierPhone').value = '';
+    new bootstrap.Modal(document.getElementById('supplierModal')).show();
+  }
+  window.showSupplierModal = showSupplierModal;
+
+  function editSupplier(id) {
+    const sup = db.suppliers.find(s => s.id === id);
+    if (sup) {
+      editingSupplierId = id;
+      document.getElementById('supplierId').value = id;
+      document.getElementById('supplierName').value = sup.name;
+      document.getElementById('supplierPhone').value = sup.phone;
+      new bootstrap.Modal(document.getElementById('supplierModal')).show();
+    }
+  }
+  window.editSupplier = editSupplier;
+
+  function saveSupplier() {
+    const name = document.getElementById('supplierName').value.trim();
+    const phone = document.getElementById('supplierPhone').value.trim();
+    if (!name) return alert('الرجاء إدخال الاسم');
+    if (editingSupplierId) {
+      const sup = db.suppliers.find(s => s.id === editingSupplierId);
+      if (sup) { sup.name = name; sup.phone = phone; }
+    } else {
+      db.suppliers.push({ id: Date.now(), name, phone });
+    }
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('supplierModal')).hide();
+    renderSuppliers();
+  }
+  window.saveSupplier = saveSupplier;
+
+  function deleteSupplier(id) {
+    if (db.purchases.some(p => p.supplierId === id)) {
+      return alert('لا يمكن حذف مورد له مشتريات مسجلة');
+    }
+    db.suppliers = db.suppliers.filter(s => s.id !== id);
+    saveDB();
+    renderSuppliers();
+  }
+  window.deleteSupplier = deleteSupplier;
+
+  // العملاء (مشابه)
+  function renderCustomers() {
+    const tbody = document.getElementById('customersTable');
+    tbody.innerHTML = '';
+    db.customers.forEach(cus => {
+      tbody.innerHTML += `<tr>
+        <td>${cus.name}</td>
+        <td>${cus.phone}</td>
+        <td>
+          <button class="btn btn-warning btn-sm" onclick="editCustomer(${cus.id})"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCustomer(${cus.id})"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  let editingCustomerId = null;
+  function showCustomerModal() {
+    editingCustomerId = null;
+    document.getElementById('customerId').value = '';
+    document.getElementById('customerName').value = '';
+    document.getElementById('customerPhone').value = '';
+    new bootstrap.Modal(document.getElementById('customerModal')).show();
+  }
+  window.showCustomerModal = showCustomerModal;
+
+  function editCustomer(id) {
+    const cus = db.customers.find(c => c.id === id);
+    if (cus) {
+      editingCustomerId = id;
+      document.getElementById('customerId').value = id;
+      document.getElementById('customerName').value = cus.name;
+      document.getElementById('customerPhone').value = cus.phone;
+      new bootstrap.Modal(document.getElementById('customerModal')).show();
+    }
+  }
+  window.editCustomer = editCustomer;
+
+  function saveCustomer() {
+    const name = document.getElementById('customerName').value.trim();
+    const phone = document.getElementById('customerPhone').value.trim();
+    if (!name) return alert('الرجاء إدخال الاسم');
+    if (editingCustomerId) {
+      const cus = db.customers.find(c => c.id === editingCustomerId);
+      if (cus) { cus.name = name; cus.phone = phone; }
+    } else {
+      db.customers.push({ id: Date.now(), name, phone });
+    }
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('customerModal')).hide();
+    renderCustomers();
+  }
+  window.saveCustomer = saveCustomer;
+
+  function deleteCustomer(id) {
+    if (db.sales.some(s => s.customerId === id)) {
+      return alert('لا يمكن حذف عميل له مبيعات مسجلة');
+    }
+    db.customers = db.customers.filter(c => c.id !== id);
+    saveDB();
+    renderCustomers();
+  }
+  window.deleteCustomer = deleteCustomer;
+
+  // المشتريات
+  function renderPurchases() {
+    const tbody = document.getElementById('purchasesTable');
+    tbody.innerHTML = '';
+    db.purchases.forEach(p => {
+      const supplier = db.suppliers.find(s => s.id === p.supplierId);
+      const supName = supplier ? supplier.name : 'غير معروف';
+      tbody.innerHTML += `<tr>
+        <td>${p.id}</td>
+        <td>${p.date}</td>
+        <td>${supName}</td>
+        <td>${p.total}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="deletePurchase(${p.id})"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  function showPurchaseModal() {
+    // تعبئة الموردين
+    const select = document.getElementById('purchaseSupplier');
+    select.innerHTML = '<option value="">اختر المورد</option>';
+    db.suppliers.forEach(s => select.innerHTML += `<option value="${s.id}">${s.name}</option>`);
+    document.getElementById('purchaseDate').value = new Date().toISOString().split('T')[0];
+    // إعداد صف فارغ
+    document.getElementById('purchaseItemsContainer').innerHTML = getPurchaseRowHtml();
+    calcPurchaseTotal();
+    new bootstrap.Modal(document.getElementById('purchaseModal')).show();
+  }
+  window.showPurchaseModal = showPurchaseModal;
+
+  function getPurchaseRowHtml() {
+    let options = '<option value="">اختر صنف</option>';
+    db.items.forEach(i => options += `<option value="${i.id}">${i.name}</option>`);
+    return `<div class="row purchase-item-row mb-2">
+      <div class="col-5">
+        <select class="form-control purchase-item-select" onchange="updatePurchaseItemTotal(this)">${options}</select>
+      </div>
+      <div class="col-2">
+        <input type="number" class="form-control purchase-qty" placeholder="الكمية" value="1" onchange="updatePurchaseItemTotal(this)">
+      </div>
+      <div class="col-2">
+        <input type="number" class="form-control purchase-cost" placeholder="التكلفة" onchange="updatePurchaseItemTotal(this)">
+      </div>
+      <div class="col-2">
+        <span class="purchase-item-total">0</span>
+      </div>
+      <div class="col-1">
+        <button class="btn btn-danger btn-sm" onclick="removePurchaseRow(this)"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`;
+  }
+
+  function addPurchaseRow() {
+    const container = document.getElementById('purchaseItemsContainer');
+    container.insertAdjacentHTML('beforeend', getPurchaseRowHtml());
+  }
+  window.addPurchaseRow = addPurchaseRow;
+
+  function removePurchaseRow(btn) {
+    btn.closest('.purchase-item-row').remove();
+    calcPurchaseTotal();
+  }
+  window.removePurchaseRow = removePurchaseRow;
+
+  function updatePurchaseItemTotal(el) {
+    const row = el.closest('.purchase-item-row');
+    const qty = parseFloat(row.querySelector('.purchase-qty').value) || 0;
+    const cost = parseFloat(row.querySelector('.purchase-cost').value) || 0;
+    const totalSpan = row.querySelector('.purchase-item-total');
+    const total = qty * cost;
+    totalSpan.innerText = total.toFixed(2);
+    calcPurchaseTotal();
+  }
+  window.updatePurchaseItemTotal = updatePurchaseItemTotal;
+
+  function calcPurchaseTotal() {
+    let total = 0;
+    document.querySelectorAll('.purchase-item-row').forEach(row => {
+      total += parseFloat(row.querySelector('.purchase-item-total').innerText) || 0;
+    });
+    document.getElementById('purchaseTotal').innerText = total.toFixed(2);
+  }
+
+  function savePurchase() {
+    const supplierId = parseInt(document.getElementById('purchaseSupplier').value);
+    if (!supplierId) return alert('اختر المورد');
+    const date = document.getElementById('purchaseDate').value;
+    const rows = document.querySelectorAll('.purchase-item-row');
+    const items = [];
+    let total = 0;
+    for (let row of rows) {
+      const itemSelect = row.querySelector('.purchase-item-select');
+      const itemId = parseInt(itemSelect.value);
+      const qty = parseFloat(row.querySelector('.purchase-qty').value) || 0;
+      const cost = parseFloat(row.querySelector('.purchase-cost').value) || 0;
+      if (!itemId || qty <= 0 || cost <= 0) continue;
+      items.push({ itemId, qty, cost });
+      total += qty * cost;
+
+      // تحديث مخزون الصنف وإضافة التكلفة (نفترض أن التكلفة هي سعر الشراء)
+      const item = db.items.find(i => i.id === itemId);
+      if (item) {
+        item.qty = (item.qty || 0) + qty;
+        // تحديث التكلفة إذا أردنا (يمكن أن تكون متوسط) - هنا سنستخدم التكلفة الجديدة كسعر تكلفة للصنف (افتراض)
+        // لكن في نظام متقدم نحتفظ بمتوسط، للتبسيط نحدث التكلفة إلى آخر سعر شراء
+        item.cost = cost;
+      }
+    }
+    if (items.length === 0) return alert('أضف صنفاً واحداً على الأقل');
+    const purchaseId = Date.now();
+    db.purchases.push({ id: purchaseId, supplierId, date, items, total });
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('purchaseModal')).hide();
+    renderPurchases();
+  }
+  window.savePurchase = savePurchase;
+
+  function deletePurchase(id) {
+    if (!confirm('هل أنت متأكد؟')) return;
+    // يجب إعادة الكميات إلى المخزون (للبساطة نحذف فقط مع العلم أن هذا قد يخل بالمخزون)
+    // في النظام الحقيقي تحتاج إما منع الحذف أو إعادة الكميات. نكتفي بالحذف.
+    db.purchases = db.purchases.filter(p => p.id !== id);
+    saveDB();
+    renderPurchases();
+  }
+  window.deletePurchase = deletePurchase;
+
+  // المبيعات
+  function renderSales() {
+    const tbody = document.getElementById('salesTable');
+    tbody.innerHTML = '';
+    db.sales.forEach(s => {
+      const customer = db.customers.find(c => c.id === s.customerId);
+      const cusName = customer ? customer.name : 'نقدي';
+      tbody.innerHTML += `<tr>
+        <td>${s.id}</td>
+        <td>${s.date}</td>
+        <td>${cusName}</td>
+        <td>${s.grandTotal}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})"><i class="fas fa-trash"></i></button>
+          <button class="btn btn-info btn-sm" onclick="printSaleInvoice(${s.id})">طباعة</button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  function showSaleModal() {
+    const selectCus = document.getElementById('saleCustomer');
+    selectCus.innerHTML = '<option value="">نقدي (بدون عميل)</option>';
+    db.customers.forEach(c => selectCus.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+    document.getElementById('saleDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('saleDiscount').value = 0;
+    document.getElementById('saleTax').value = 0;
+    document.getElementById('saleItemsContainer').innerHTML = getSaleRowHtml();
+    calcSaleTotal();
+    new bootstrap.Modal(document.getElementById('saleModal')).show();
+  }
+  window.showSaleModal = showSaleModal;
+
+  function getSaleRowHtml() {
+    let options = '<option value="">اختر صنف</option>';
+    db.items.forEach(i => options += `<option value="${i.id}">${i.name} (متوفر: ${i.qty})</option>`);
+    return `<div class="row sale-item-row mb-2">
+      <div class="col-4">
+        <select class="form-control sale-item-select" onchange="updateSaleItemTotal(this)">${options}</select>
+      </div>
+      <div class="col-2">
+        <input type="number" class="form-control sale-qty" placeholder="الكمية" value="1" onchange="updateSaleItemTotal(this)">
+      </div>
+      <div class="col-2">
+        <span class="sale-price">0</span>
+      </div>
+      <div class="col-2">
+        <span class="sale-item-total">0</span>
+      </div>
+      <div class="col-2">
+        <button class="btn btn-danger btn-sm" onclick="removeSaleRow(this)"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`;
+  }
+
+  function addSaleRow() {
+    document.getElementById('saleItemsContainer').insertAdjacentHTML('beforeend', getSaleRowHtml());
+  }
+  window.addSaleRow = addSaleRow;
+
+  function removeSaleRow(btn) {
+    btn.closest('.sale-item-row').remove();
+    calcSaleTotal();
+  }
+  window.removeSaleRow = removeSaleRow;
+
+  function updateSaleItemTotal(el) {
+    const row = el.closest('.sale-item-row');
+    const itemSelect = row.querySelector('.sale-item-select');
+    const itemId = parseInt(itemSelect.value);
+    const item = db.items.find(i => i.id === itemId);
+    if (item) {
+      const priceSpan = row.querySelector('.sale-price');
+      priceSpan.innerText = item.price;
+      const qty = parseFloat(row.querySelector('.sale-qty').value) || 0;
+      const total = qty * item.price;
+      row.querySelector('.sale-item-total').innerText = total.toFixed(2);
+    }
+    calcSaleTotal();
+  }
+  window.updateSaleItemTotal = updateSaleItemTotal;
+
+  function calcSaleTotal() {
+    let subtotal = 0;
+    document.querySelectorAll('.sale-item-row').forEach(row => {
+      subtotal += parseFloat(row.querySelector('.sale-item-total').innerText) || 0;
+    });
+    document.getElementById('saleSubtotal').innerText = subtotal.toFixed(2);
+    const discount = parseFloat(document.getElementById('saleDiscount').value) || 0;
+    const taxPercent = parseFloat(document.getElementById('saleTax').value) || 0;
+    const afterDiscount = subtotal - discount;
+    const tax = afterDiscount * (taxPercent / 100);
+    const grandTotal = afterDiscount + tax;
+    document.getElementById('saleGrandTotal').innerText = grandTotal.toFixed(2);
+  }
+  window.calcSaleTotal = calcSaleTotal;
+
+  function saveSale() {
+    const customerId = parseInt(document.getElementById('saleCustomer').value) || null;
+    const date = document.getElementById('saleDate').value;
+    const rows = document.querySelectorAll('.sale-item-row');
+    const items = [];
+    let subtotal = 0;
+    for (let row of rows) {
+      const itemSelect = row.querySelector('.sale-item-select');
+      const itemId = parseInt(itemSelect.value);
+      const qty = parseFloat(row.querySelector('.sale-qty').value) || 0;
+      if (!itemId || qty <= 0) continue;
+      const item = db.items.find(i => i.id === itemId);
+      if (!item) continue;
+      if (item.qty < qty) {
+        alert(`الكمية غير متوفرة للصنف ${item.name}`);
+        return;
+      }
+      items.push({ itemId, qty, price: item.price, total: qty * item.price });
+      subtotal += qty * item.price;
+    }
+    if (items.length === 0) return alert('أضف صنفاً واحداً على الأقل');
+    const discount = parseFloat(document.getElementById('saleDiscount').value) || 0;
+    const taxPercent = parseFloat(document.getElementById('saleTax').value) || 0;
+    const afterDiscount = subtotal - discount;
+    const tax = afterDiscount * (taxPercent / 100);
+    const grandTotal = afterDiscount + tax;
+
+    // تحديث المخزون
+    items.forEach(it => {
+      const item = db.items.find(i => i.id === it.itemId);
+      item.qty -= it.qty;
+    });
+
+    const saleId = Date.now();
+    db.sales.push({
+      id: saleId,
+      customerId,
+      date,
+      items,
+      subtotal,
+      discount,
+      taxPercent,
+      tax,
+      grandTotal
+    });
+
+    // إضافة معاملة للخزينة (اختياري)
+    db.transactions.push({
+      id: Date.now() + 1,
+      type: 'sale',
+      refId: saleId,
+      amount: grandTotal,
+      date
+    });
+
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('saleModal')).hide();
+    renderSales();
+  }
+  window.saveSale = saveSale;
+
+  function deleteSale(id) {
+    if (!confirm('سيتم حذف الفاتورة ولن يتم استرجاع الكميات، هل أنت متأكد؟')) return;
+    // استرجاع الكميات إذا أردت (اختياري) ولكن تبسيطاً نكتفي بالحذف
+    db.sales = db.sales.filter(s => s.id !== id);
+    saveDB();
+    renderSales();
+  }
+  window.deleteSale = deleteSale;
+
+  function printInvoice() {
+    window.print();
+  }
+
+  function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.text('فاتورة مبيعات', 10, 10);
+    let y = 20;
+    const items = document.querySelectorAll('.sale-item-row');
+    items.forEach((row, index) => {
+      const name = row.querySelector('.sale-item-select option:checked')?.innerText.split('(')[0] || '';
+      const qty = row.querySelector('.sale-qty').value;
+      const price = row.querySelector('.sale-price').innerText;
+      doc.text(`${name} | كمية: ${qty} | سعر: ${price}`, 10, y);
+      y += 10;
+    });
+    doc.text(`الإجمالي: ${document.getElementById('saleGrandTotal').innerText}`, 10, y + 10);
+    doc.save('فاتورة.pdf');
+  }
+
+  function printSaleInvoice(id) {
+    // يمكن تنفيذ طباعة الفاتورة المخزنة
+    alert('سيتم طباعة الفاتورة رقم ' + id);
+  }
+
+  // التقارير
+  function renderReports() {
+    // تقرير مبيعات اليوم
+    const today = new Date().toLocaleDateString('en-CA');
+    const dailySales = db.sales.filter(s => s.date === today);
+    let html = '<tr><th>الفاتورة</th><th>الإجمالي</th></tr>';
+    dailySales.forEach(s => html += `<tr><td>${s.id}</td><td>${s.grandTotal}</td></tr>`);
+    html += `<tr><th>المجموع</th><td>${dailySales.reduce((a, s) => a + s.grandTotal, 0)}</td></tr>`;
+    document.getElementById('dailySalesReport').innerHTML = html;
+
+    // تقرير الأرباح
+    let profit = 0;
+    dailySales.forEach(s => {
+      s.items.forEach(it => {
+        const item = db.items.find(i => i.id === it.itemId);
+        if (item) profit += (it.price - item.cost) * it.qty;
+      });
+    });
+    document.getElementById('profitReport').innerHTML = `<h5>صافي الربح اليوم: ${profit.toFixed(2)}</h5>`;
+
+    // مخزون منخفض
+    const low = db.items.filter(i => i.qty <= i.minQty);
+    let lowHtml = '<ul>';
+    low.forEach(i => lowHtml += `<li>${i.name} (الكمية: ${i.qty})</li>`);
+    lowHtml += '</ul>';
+    document.getElementById('lowStockReport').innerHTML = lowHtml || '<p>لا يوجد</p>';
+
+    // أكثر الأصناف مبيعاً
+    const itemSales = {};
+    db.sales.forEach(s => s.items.forEach(it => { itemSales[it.itemId] = (itemSales[it.itemId] || 0) + it.qty; }));
+    const top = Object.entries(itemSales).sort((a,b) => b[1]-a[1]).slice(0,5);
+    let topHtml = '<ol>';
+    top.forEach(([itemId, qty]) => {
+      const item = db.items.find(i => i.id == itemId);
+      if (item) topHtml += `<li>${item.name} (${qty})</li>`;
+    });
+    topHtml += '</ol>';
+    document.getElementById('topSellingReport').innerHTML = topHtml;
+  }
+
+  // النسخ الاحتياطي
+  function exportData() {
+    const dataStr = JSON.stringify(db, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  }
+  window.exportData = exportData;
+
+  function importData() {
+    const file = document.getElementById('importFile').files[0];
+    if (!file) return alert('اختر ملفاً أولاً');
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        // التحقق من البنية
+        if (imported.users && imported.categories && imported.items) {
+          db = imported;
+          saveDB();
+          alert('تم الاستيراد بنجاح');
+          location.reload(); // إعادة تحميل لتطبيق البيانات
+        } else {
+          alert('ملف غير صالح');
+        }
+      } catch (err) {
+        alert('خطأ في قراءة الملف');
+      }
+    };
+    reader.readAsText(file);
+  }
+  window.importData = importData;
+
+  // تهيئة Bootstrap modals
+  window.onload = function() {
+    // إخفاء المحتوى الرئيسي حتى تسجيل الدخول
+    if (currentUser) {
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('mainContent').style.display = 'block';
+    } else {
+      document.getElementById('loginPage').style.display = 'block';
+      document.getElementById('mainContent').style.display = 'none';
+    }
+  };
+</script>
+
+<!-- Bootstrap JS (لاظهار النوافذ) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+```
+
